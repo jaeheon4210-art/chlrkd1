@@ -5,6 +5,12 @@ import zipfile
 import altair as alt
 import pandas as pd
 import streamlit as st
+from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.model_selection import train_test_split
+from sklearn.tree import DecisionTreeClassifier
 
 alt.data_transformers.disable_max_rows()
 
@@ -131,6 +137,20 @@ def get_builtin_sample():
     ]
     return pd.DataFrame(records)
 
+def extract_features(url_series):
+    s = url_series.astype(str).str.strip().str.lower()
+    feats = pd.DataFrame()
+    feats["url_length"] = s.str.len()
+    feats["dot_count"] = s.str.count(r"\.")
+    feats["hyphen_count"] = s.str.count("-")
+    feats["slash_count"] = s.str.count("/")
+    feats["query_count"] = s.str.count(r"\?")
+    feats["equal_count"] = s.str.count("=")
+    feats["digit_count"] = s.str.count(r"\d")
+    feats["is_https_num"] = s.str.startswith("https://").astype(int)
+    feats["has_ip"] = s.str.contains(r"https?://\d+\.\d+\.\d+\.\d+", regex=True).astype(int)
+    return feats
+
 # ---------------------------------------------------------
 # 3. 사이드바 (파일 업로드 및 색상 테마 설정)
 # ---------------------------------------------------------
@@ -194,16 +214,13 @@ def map_label(val):
     return "악성 URL"
 
 df["구분"] = df["raw_label"].apply(map_label)
-df["url_length"] = df["url"].str.len()
-df["dot_count"] = df["url"].str.count(r"\.")
-df["hyphen_count"] = df["url"].str.count("-")
-df["slash_count"] = df["url"].str.count("/")
-df["query_count"] = df["url"].str.count(r"\?")
-df["equal_count"] = df["url"].str.count("=")
-df["special_total"] = df["dot_count"] + df["hyphen_count"] + df["slash_count"] + df["query_count"] + df["equal_count"]
-df["is_https"] = df["url"].str.startswith("https://").map({True: "HTTPS 사용", False: "HTTP / 기타"})
+df["target"] = (df["구분"] == "악성 URL").astype(int)
 
-# 생성형 AI 오판 가능성(함정 유형) 파생 변수
+feat_df = extract_features(df["url"])
+df = pd.concat([df.reset_index(drop=True), feat_df.reset_index(drop=True)], axis=1)
+df["special_total"] = df["dot_count"] + df["hyphen_count"] + df["slash_count"] + df["query_count"] + df["equal_count"]
+df["is_https"] = df["is_https_num"].map({1: "HTTPS 사용", 0: "HTTP / 기타"})
+
 def classify_ai_trap(row):
     if row["구분"] == "악성 URL":
         if row["is_https"] == "HTTPS 사용" and row["url_length"] <= 40:
@@ -217,10 +234,62 @@ def classify_ai_trap(row):
 df["AI_판별_유형"] = df.apply(classify_ai_trap, axis=1)
 
 # ---------------------------------------------------------
-# 5. 상단 타이틀 및 핵심 요약
+# 5. 모델 학습 및 평가 캐시 함수 (5·6차시 핵심)
+# ---------------------------------------------------------
+@st.cache_data(show_spinner="분류 모델을 학습하고 성능을 평가하는 중입니다...")
+def train_and_evaluate_models(data_df):
+    feature_cols = ["url_length", "dot_count", "hyphen_count", "slash_count", "query_count", "equal_count", "digit_count", "is_https_num", "has_ip"]
+    X = data_df[feature_cols]
+    y = data_df["target"]
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+
+    # 생성형 AI 겉모습 직관 추론 시뮬레이션 (HTTPS면 안전, 길거나 HTTP면 위험으로 단순 추론하는 경향)
+    ai_heuristic_pred = ((X_test["is_https_num"] == 0) | (X_test["url_length"] > 45) | (X_test["has_ip"] == 1)).astype(int)
+
+    models = {
+        "기준선 1: 다수 범주 찍기 (Dummy)": DummyClassifier(strategy="most_frequent"),
+        "후보 1: 로지스틱 회귀 (Logistic Regression)": LogisticRegression(max_iter=500, random_state=42),
+        "후보 2: 의사결정나무 (Decision Tree)": DecisionTreeClassifier(max_depth=8, random_state=42),
+        "후보 3: 랜덤 포레스트 (Random Forest)": RandomForestClassifier(n_estimators=50, max_depth=10, random_state=42, n_jobs=-1)
+    }
+
+    results = []
+    trained_rf = None
+
+    # 생성형 AI 겉모습 규칙 기준선 점수 추가
+    results.append({
+        "모델 구분": "기준선 2: 범용 생성형 AI 겉모습 추론 (HTTPS·길이 직관)",
+        "정확도 (Accuracy)": round(accuracy_score(y_test, ai_heuristic_pred) * 100, 2),
+        "정밀도 (Precision)": round(precision_score(y_test, ai_heuristic_pred, zero_division=0) * 100, 2),
+        "재현율 (Recall)": round(recall_score(y_test, ai_heuristic_pred, zero_division=0) * 100, 2),
+        "F1 점수": round(f1_score(y_test, ai_heuristic_pred, zero_division=0), 3)
+    })
+
+    for name, clf in models.items():
+        clf.fit(X_train, y_train)
+        preds = clf.predict(X_test)
+        results.append({
+            "모델 구분": name,
+            "정확도 (Accuracy)": round(accuracy_score(y_test, preds) * 100, 2),
+            "정밀도 (Precision)": round(precision_score(y_test, preds, zero_division=0) * 100, 2),
+            "재현율 (Recall)": round(recall_score(y_test, preds, zero_division=0) * 100, 2),
+            "F1 점수": round(f1_score(y_test, preds, zero_division=0), 3)
+        })
+        if "랜덤 포레스트" in name:
+            trained_rf = clf
+
+    return len(X_train), len(X_test), pd.DataFrame(results), trained_rf, feature_cols
+
+train_cnt, test_cnt, eval_df, rf_model, feature_cols = train_and_evaluate_models(df)
+
+# ---------------------------------------------------------
+# 6. 상단 타이틀 및 핵심 요약
 # ---------------------------------------------------------
 st.title("🛡️ 범용 생성형 AI는 정말 악성 URL과 정상 URL을 구별할 수 있을까?")
-st.caption(f"분석 데이터: **{source_label}** | 4차시 탐색적 데이터 분석: 생성형 AI가 겉모습만으로 URL을 판별할 때의 단서와 함정 탐색")
+st.caption(f"분석 데이터: **{source_label}** | 5·6차시 머신러닝 분류 모델 학습·평가 및 생성형 AI 판별 한계 검증")
 
 normal_df = df[df["구분"] == "정상 URL"]
 mal_df = df[df["구분"] == "악성 URL"]
@@ -228,7 +297,7 @@ normal_avg_len = normal_df["url_length"].mean() if len(normal_df) > 0 else 0
 mal_avg_len = mal_df["url_length"].mean() if len(mal_df) > 0 else 0
 
 k1, k2, k3, k4 = st.columns(4)
-k1.metric("정제 완료 데이터", f"{after_rows:,} 건", f"원본 대비 {(after_rows/before_rows*100):.1f}% 보존")
+k1.metric("정제 완료 데이터", f"{after_rows:,} 건", f"훈련 {train_cnt:,} / 테스트 {test_cnt:,}")
 k2.metric("정상 : 악성 건수", f"{len(normal_df):,} : {len(mal_df):,}")
 k3.metric("정상 URL 평균 길이", f"{normal_avg_len:.1f} 자")
 k4.metric("악성 URL 평균 길이", f"{mal_avg_len:.1f} 자", f"{(mal_avg_len - normal_avg_len):+.1f} 자")
@@ -236,18 +305,61 @@ k4.metric("악성 URL 평균 길이", f"{mal_avg_len:.1f} 자", f"{(mal_avg_len 
 st.write("")
 
 # ---------------------------------------------------------
-# 6. 3단 탭 구성
+# 7. 4단 탭 구성 (5·6차시 모델 평가 탭 추가)
 # ---------------------------------------------------------
-tab1, tab2, tab3 = st.tabs([
-    "📈 탐색적 데이터 분석 (팀 질문 연결 그래프)",
+tab1, tab2, tab3, tab4 = st.tabs([
+    "🤖 5·6차시 모델 학습 및 AI 비교",
+    "📈 탐색적 데이터 분석 (그래프 6종)",
     "🧹 데이터 전처리 비교",
     "📋 원본 데이터 개요"
 ])
 
 color_scale = alt.Scale(domain=["정상 URL", "악성 URL"], range=[normal_color, mal_color])
 
-# [탭 1] 그래프 1개 + 선택지 (팀 질문과 직접 연결)
+# [탭 1] 5·6차시 모델 분할·기준선·후보 모델 비교·실시간 테스트
 with tab1:
+    st.subheader("1) 데이터 분할 (방법 4번) 및 기준선 · 후보 모델 성능 비교 (방법 5~8번)")
+    s1, s2, s3 = st.columns(3)
+    s1.info(f"**전체 정제 데이터**: {after_rows:,}건 (100%)")
+    s2.success(f"**훈련 데이터 (80%)**: {train_cnt:,}건 (모델 학습용)")
+    s3.warning(f"**테스트 데이터 (20%)**: {test_cnt:,}건 (성능 검증용)")
+
+    st.dataframe(eval_df, use_container_width=True, hide_index=True)
+
+    eval_chart = alt.Chart(eval_df).mark_bar(size=45).encode(
+        x=alt.X("정확도 (Accuracy):Q", title="테스트 정확도 (%)", scale=alt.Scale(domain=[0, 100])),
+        y=alt.Y("모델 구분:N", sort="-x", title="모델 및 기준선"),
+        color=alt.condition(
+            alt.datum["모델 구분"] == "후보 3: 랜덤 포레스트 (Random Forest)",
+            alt.value(normal_color),
+            alt.value("#90A4AE")
+        ),
+        tooltip=["모델 구분", "정확도 (Accuracy)", "정밀도 (Precision)", "재현율 (Recall)", "F1 점수"]
+    ).properties(title="기준선 vs 후보 분류 모델 테스트 정확도(%) 비교", height=280)
+    eval_text = eval_chart.mark_text(align="left", dx=5, fontWeight="bold").encode(text="정확도 (Accuracy):Q")
+    st.altair_chart(eval_chart + eval_text, use_container_width=True)
+
+    st.divider()
+    st.subheader("2) 직접 URL 입력 테스트: 데이터 학습 모델 vs AI 겉모습 직관 비교")
+    test_url = st.text_input("검사할 URL을 입력하세요:", value="https://kisa-verify-login.com/auth")
+    if test_url.strip():
+        t_feat = extract_features(pd.Series([test_url]))
+        pred_cls = rf_model.predict(t_feat[feature_cols])[0]
+        pred_prob = rf_model.predict_proba(t_feat[feature_cols])[0][1] * 100
+
+        ai_guess = "정상 URL (HTTPS이고 짧아서 안전하다고 오판 가능)" if (t_feat["is_https_num"].iloc[0] == 1 and t_feat["url_length"].iloc[0] <= 40) else "악성 의심 URL (HTTP이거나 길이가 김)"
+
+        c_res1, c_res2 = st.columns(2)
+        with c_res1:
+            if pred_cls == 1:
+                st.error(f"**[데이터 학습 모델 판별] 악성 URL** (악성 확률 {pred_prob:.1f}%)")
+            else:
+                st.success(f"**[데이터 학습 모델 판별] 정상 URL** (악성 확률 {pred_prob:.1f}%)")
+        with c_res2:
+            st.info(f"**[겉모습 직관 추론 시뮬레이션]** {ai_guess}")
+
+# [탭 2] 탐색적 데이터 분석 그래프 6종
+with tab2:
     chart_option = st.radio(
         "📌 보고 싶은 그래프를 선택하세요:",
         [
@@ -277,7 +389,7 @@ with tab1:
 
         n_pct = (len(normal_df) / len(df) * 100) if len(df) > 0 else 0
         m_pct = (len(mal_df) / len(df) * 100) if len(df) > 0 else 0
-        st.info(f"💡 **팀 질문 연결 근거**: 전처리 후 총 **{len(df):,}건** 중 정상 URL은 **{len(normal_df):,}건({n_pct:.1f}%)**, 악성 URL은 **{len(mal_df):,}건({m_pct:.1f}%)**으로, 생성형 AI의 판별 정확도를 공정하게 검증할 수 있는 균형 잡힌 데이터입니다.")
+        st.info(f"💡 **근거 수치 요약**: 전처리 후 총 **{len(df):,}건** 중 정상 URL은 **{len(normal_df):,}건({n_pct:.1f}%)**, 악성 URL은 **{len(mal_df):,}건({m_pct:.1f}%)**입니다.")
 
     elif chart_option.startswith("2."):
         bins = [0, 20, 40, 60, 80, 10000]
@@ -296,7 +408,7 @@ with tab1:
 
         n_med = normal_df["url_length"].median() if len(normal_df) > 0 else 0
         m_med = mal_df["url_length"].median() if len(mal_df) > 0 else 0
-        st.info(f"💡 **팀 질문 연결 근거**: 정상 URL 평균은 **{normal_avg_len:.1f}자**(중앙값 {n_med:.0f}자), 악성 URL 평균은 **{mal_avg_len:.1f}자**(중앙값 {m_med:.0f}자)입니다. 생성형 AI는 긴 주소를 악성으로 의심하는 경향이 있는데, 짧은 악성 URL이나 긴 정상 URL 구간에서 오판이 발생할 수 있습니다.")
+        st.info(f"💡 **근거 수치 요약**: 정상 URL 평균은 **{normal_avg_len:.1f}자**(중앙값 {n_med:.0f}자), 악성 URL 평균은 **{mal_avg_len:.1f}자**(중앙값 {m_med:.0f}자)입니다.")
 
     elif chart_option.startswith("3."):
         special_df = df.groupby("구분")[["dot_count", "hyphen_count", "slash_count", "query_count", "equal_count"]].mean().reset_index()
@@ -322,7 +434,7 @@ with tab1:
         m_hy = mal_df["hyphen_count"].mean() if len(mal_df) > 0 else 0
         n_sl = normal_df["slash_count"].mean() if len(normal_df) > 0 else 0
         m_sl = mal_df["slash_count"].mean() if len(mal_df) > 0 else 0
-        st.info(f"💡 **팀 질문 연결 근거**: 하이픈(`-`) 평균 개수는 정상 **{n_hy:.2f}회** vs 악성 **{m_hy:.2f}회**, 슬래시(`/`)는 정상 **{n_sl:.2f}회** vs 악성 **{m_sl:.2f}회**입니다. 생성형 AI가 텍스트 패턴에서 단서를 잡을 수 있는 대표적 구조적 특징입니다.")
+        st.info(f"💡 **근거 수치 요약**: 하이픈(`-`) 평균 개수는 정상 **{n_hy:.2f}회** vs 악성 **{m_hy:.2f}회**, 슬래시(`/`)는 정상 **{n_sl:.2f}회** vs 악성 **{m_sl:.2f}회**입니다.")
 
     elif chart_option.startswith("4."):
         proto_df = df.groupby(["구분", "is_https"]).size().reset_index(name="건수")
@@ -340,7 +452,7 @@ with tab1:
 
         n_https = (normal_df["is_https"] == "HTTPS 사용").mean() * 100 if len(normal_df) > 0 else 0
         m_https = (mal_df["is_https"] == "HTTPS 사용").mean() * 100 if len(mal_df) > 0 else 0
-        st.info(f"💡 **팀 질문 연결 근거 (예상과 다른 발견)**: 정상 URL의 HTTPS 비율은 **{n_https:.1f}%**, 악성 URL도 **{m_https:.1f}%**가 HTTPS를 사용합니다. 즉, 범용 생성형 AI가 'https://로 시작하니까 안전한 사이트'라고 단순 추론하면 오판할 가능성이 높습니다.")
+        st.info(f"💡 **근거 수치 요약**: 정상 URL의 HTTPS 비율은 **{n_https:.1f}%**, 악성 URL도 **{m_https:.1f}%**가 HTTPS를 사용합니다.")
 
     elif chart_option.startswith("5."):
         scatter_df = df.sample(n=min(2000, len(df)), random_state=42)
@@ -364,7 +476,7 @@ with tab1:
 
         n_sp = normal_df["special_total"].mean() if len(normal_df) > 0 else 0
         m_sp = mal_df["special_total"].mean() if len(mal_df) > 0 else 0
-        st.info(f"💡 **팀 질문 연결 근거**: URL 길이가 길어질수록 특수문자 총 개수도 비례해 증가하며(평균 정상 **{n_sp:.2f}개** vs 악성 **{m_sp:.2f}개**), 두 분포가 겹치는 구간이 존재해 AI의 문맥 추론 능력을 시험할 수 있습니다.")
+        st.info(f"💡 **근거 수치 요약**: 평균 특수문자 총합은 정상 **{n_sp:.2f}개** vs 악성 **{m_sp:.2f}개**입니다.")
 
     elif chart_option.startswith("6."):
         trap_df = df.groupby(["구분", "AI_판별_유형"]).size().reset_index(name="건수")
@@ -390,14 +502,14 @@ with tab1:
 
         trap_mal = (mal_df["AI_판별_유형"].str.startswith("위장형 악성")).mean() * 100 if len(mal_df) > 0 else 0
         trap_nor = (normal_df["AI_판별_유형"].str.startswith("복잡한 정상")).mean() * 100 if len(normal_df) > 0 else 0
-        st.info(f"💡 **팀 질문 핵심 결론**: 악성 URL 중 **{trap_mal:.1f}%**는 길이가 짧고 HTTPS까지 갖춘 '위장형 악성'이고, 정상 URL 중 **{trap_nor:.1f}%**는 길고 특수문자가 많은 '복잡한 정상'입니다. 이 데이터들을 5·6차시에서 범용 생성형 AI에 입력해 실제 구별 능력을 검증할 계획입니다.")
+        st.info(f"💡 **팀 질문 핵심 결론**: 악성 URL 중 **{trap_mal:.1f}%**는 길이가 짧고 HTTPS까지 갖춘 '위장형 악성'이고, 정상 URL 중 **{trap_nor:.1f}%**는 길고 특수문자가 많은 '복잡한 정상'입니다.")
 
-# [탭 2] 전처리 기준 및 전후 비교
-with tab2:
+# [탭 3] 전처리 기준 및 전후 비교
+with tab3:
     st.subheader("결측치·이상치 처리 기준 (우리 팀의 뺄 값과 남길 값)")
     col_rule1, col_rule2 = st.columns(2)
     with col_rule1:
-        st.success("**✅ 남길 값 (Keep)**\n- 검사 대상 웹 주소 문자열(`URL`) 및 정답 라벨(`label`)\n- 파생 변수: URL 길이, 특수문자 개수, HTTPS 여부, AI 판별 함정 유형")
+        st.success("**✅ 남길 값 (Keep)**\n- 검사 대상 웹 주소 문자열(`URL`) 및 정답 라벨(`label`)\n- 파생 변수: URL 길이, 특수문자 개수, HTTPS 여부, 숫자 개수, IP 포함 여부")
     with col_rule2:
         st.error("**🗑️ 뺄 값 (Drop & Clean)**\n- `URL` 또는 `label`이 비어 있는 결측치(`NaN`·공백)\n- 소문자 변환 후 중복되는 `URL`\n- 도메인 점(`.`)이 없거나 길이 5자 미만인 이상 문자열")
 
@@ -413,8 +525,8 @@ with tab2:
     stage_text = stage_chart.mark_text(dy=-8, fontWeight="bold").encode(text=alt.Text("남은 행 수:Q", format=","))
     st.altair_chart(stage_chart + stage_text, use_container_width=True)
 
-# [탭 3] 원본 데이터 개요
-with tab3:
+# [탭 4] 원본 데이터 개요
+with tab4:
     st.subheader("원본 데이터 구조 및 결측치 현황")
     o1, o2, o3 = st.columns(3)
     o1.metric("원본 행 수", f"{df_raw.shape[0]:,} 행")
@@ -428,6 +540,3 @@ with tab3:
         "고유값(Unique) 개수": df_raw.nunique().values
     })
     st.dataframe(overview_df, use_container_width=True, hide_index=True)
-
-    st.subheader("전처리 완료 데이터 미리보기 (상위 10행)")
-    st.dataframe(df[["url", "구분", "url_length", "special_total", "is_https", "AI_판별_유형"]].head(10), use_container_width=True, hide_index=True)
