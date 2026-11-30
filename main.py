@@ -69,36 +69,36 @@ def find_repo_data_file():
 
 def get_builtin_sample():
     records = [
-        {"url": "https://www.kisa.or.kr/401/form?postSeq=3120", "label": "benign"},
-        {"url": "https://www.data.go.kr/data/15134424/fileData.do", "label": "benign"},
-        {"url": "https://www.naver.com/", "label": "benign"},
-        {"url": "https://www.kakao.com/main", "label": "benign"},
-        {"url": "https://www.samsung.com/sec/semiconductors/", "label": "benign"},
-        {"url": "https://www.skhynix.com/kor/index.do", "label": "benign"},
-        {"url": "https://www.gov.kr/portal/main", "label": "benign"},
-        {"url": "https://www.google.com/search?q=ai+semiconductor", "label": "benign"},
-        {"url": "https://github.com/streamlit/streamlit", "label": "benign"},
-        {"url": "https://www.moe.go.kr/main.do?s=moe", "label": "benign"},
-        {"url": "https://www.scienceall.com/", "label": "benign"},
-        {"url": "https://www.kisti.re.kr/", "label": "benign"},
-        {"url": "https://www.etri.re.kr/kor/main/main.etri", "label": "benign"},
-        {"url": "https://www.kaist.ac.kr/kr/", "label": "benign"},
-        {"url": "https://www.snu.ac.kr/index.html", "label": "benign"},
-        {"url": "https://www.boho.or.kr/kr/main.do", "label": "benign"},
-        {"url": "https://www.krcert.or.kr/", "label": "benign"},
-        {"url": "https://www.nts.go.kr/nts/main.do", "label": "benign"},
-        {"url": "https://www.police.go.kr/index.do", "label": "benign"},
-        {"url": "https://www.fss.or.kr/fss/main/main.do", "label": "benign"},
-        {"url": "https://www.bok.or.kr/portal/main/main.do", "label": "benign"},
-        {"url": "https://www.coursera.org/learn/machine-learning", "label": "benign"},
-        {"url": "https://docs.python.org/3/library/json.html", "label": "benign"},
-        {"url": "https://pandas.pydata.org/docs/user_guide/index.html", "label": "benign"},
-        {"url": "https://www.wikipedia.org/wiki/Artificial_intelligence", "label": "benign"},
-        {"url": "https://www.coupang.com/np/categories/194176", "label": "benign"},
-        {"url": "https://www.kyobobook.co.kr/", "label": "benign"},
-        {"url": "https://www.weather.go.kr/w/index.do", "label": "benign"},
-        {"url": "https://www.korail.com/main", "label": "benign"},
-        {"url": "https://www.ebs.co.kr/main", "label": "benign"},
+        {"url": "https://www.kisa.or.kr", "label": "benign"},
+        {"url": "https://www.data.go.kr", "label": "benign"},
+        {"url": "https://www.naver.com", "label": "benign"},
+        {"url": "https://www.kakao.com", "label": "benign"},
+        {"url": "https://www.samsung.com", "label": "benign"},
+        {"url": "https://www.skhynix.com", "label": "benign"},
+        {"url": "https://www.gov.kr", "label": "benign"},
+        {"url": "https://www.google.com", "label": "benign"},
+        {"url": "https://github.com", "label": "benign"},
+        {"url": "https://www.moe.go.kr", "label": "benign"},
+        {"url": "https://www.scienceall.com", "label": "benign"},
+        {"url": "https://www.kisti.re.kr", "label": "benign"},
+        {"url": "https://www.etri.re.kr", "label": "benign"},
+        {"url": "https://www.kaist.ac.kr", "label": "benign"},
+        {"url": "https://www.snu.ac.kr", "label": "benign"},
+        {"url": "https://www.boho.or.kr", "label": "benign"},
+        {"url": "https://www.krcert.or.kr", "label": "benign"},
+        {"url": "https://www.nts.go.kr", "label": "benign"},
+        {"url": "https://www.police.go.kr", "label": "benign"},
+        {"url": "https://www.fss.or.kr", "label": "benign"},
+        {"url": "https://www.bok.or.kr", "label": "benign"},
+        {"url": "https://www.coursera.org", "label": "benign"},
+        {"url": "https://docs.python.org", "label": "benign"},
+        {"url": "https://pandas.pydata.org", "label": "benign"},
+        {"url": "https://www.wikipedia.org", "label": "benign"},
+        {"url": "https://www.coupang.com", "label": "benign"},
+        {"url": "https://www.kyobobook.co.kr", "label": "benign"},
+        {"url": "https://www.weather.go.kr", "label": "benign"},
+        {"url": "https://www.korail.com", "label": "benign"},
+        {"url": "https://www.ebs.co.kr", "label": "benign"},
         {"url": "http://kisa-security-verify-login.com/auth/update.php?id=99281", "label": "malicious"},
         {"url": "http://naver-account-check-2026.xyz/login/confirm?user=test", "label": "malicious"},
         {"url": "http://gov-kr-tax-refund-notice.info/apply/index.html?token=8812", "label": "malicious"},
@@ -130,7 +130,7 @@ def get_builtin_sample():
         {"url": "http://bank-otp-reissue-center.vip/security/otp.php?step=2", "label": "malicious"},
         {"url": "http://university-scholarship-apply-2026.work/student/login.php", "label": "malicious"},
         {"url": None, "label": "malicious"},
-        {"url": "https://www.naver.com/", "label": "benign"},
+        {"url": "https://www.naver.com", "label": "benign"},
         {"url": "   ", "label": "benign"},
         {"url": "invalid_url_no_dot", "label": "malicious"},
         {"url": "abc", "label": None},
@@ -138,7 +138,8 @@ def get_builtin_sample():
     return pd.DataFrame(records)
 
 def extract_features(url_series):
-    s = url_series.astype(str).str.strip().str.lower()
+    # 끝 슬래시(/) 정규화: https://www.naver.com/ 와 https://www.naver.com 이 동일하게 판별되도록 처리
+    s = url_series.astype(str).str.strip().str.lower().str.rstrip("/")
     feats = pd.DataFrame()
     feats["url_length"] = s.str.len()
     feats["dot_count"] = s.str.count(r"\.")
@@ -149,6 +150,11 @@ def extract_features(url_series):
     feats["digit_count"] = s.str.count(r"\d")
     feats["is_https_num"] = s.str.startswith("https://").astype(int)
     feats["has_ip"] = s.str.contains(r"https?://\d+\.\d+\.\d+\.\d+", regex=True).astype(int)
+    feats["has_www"] = s.str.contains(r"https?://www\.", regex=True).astype(int)
+    feats["suspicious_kw"] = s.str.contains(
+        r"login|verify|secure|account|update|confirm|bank|auth|free|gift|claim|signin|password|pay|refund|weebly|firebaseapp|web\.app|xsph|gq|tk|ml|xyz|top|club|icu|buzz|work|click|monster|vip",
+        regex=True
+    ).astype(int)
     return feats
 
 # ---------------------------------------------------------
@@ -234,11 +240,15 @@ def classify_ai_trap(row):
 df["AI_판별_유형"] = df.apply(classify_ai_trap, axis=1)
 
 # ---------------------------------------------------------
-# 5. 모델 학습 및 평가 캐시 함수 (5·6차시 핵심)
+# 5. 모델 학습 및 평가 캐시 함수
 # ---------------------------------------------------------
 @st.cache_data(show_spinner="분류 모델을 학습하고 성능을 평가하는 중입니다...")
 def train_and_evaluate_models(data_df):
-    feature_cols = ["url_length", "dot_count", "hyphen_count", "slash_count", "query_count", "equal_count", "digit_count", "is_https_num", "has_ip"]
+    feature_cols = [
+        "url_length", "dot_count", "hyphen_count", "slash_count",
+        "query_count", "equal_count", "digit_count", "is_https_num",
+        "has_ip", "has_www", "suspicious_kw"
+    ]
     X = data_df[feature_cols]
     y = data_df["target"]
 
@@ -253,13 +263,12 @@ def train_and_evaluate_models(data_df):
         "기준선 1: 다수 범주 찍기 (Dummy)": DummyClassifier(strategy="most_frequent"),
         "후보 1: 로지스틱 회귀 (Logistic Regression)": LogisticRegression(max_iter=500, random_state=42),
         "후보 2: 의사결정나무 (Decision Tree)": DecisionTreeClassifier(max_depth=8, random_state=42),
-        "후보 3: 랜덤 포레스트 (Random Forest)": RandomForestClassifier(n_estimators=50, max_depth=10, random_state=42, n_jobs=-1)
+        "후보 3: 랜덤 포레스트 (Random Forest)": RandomForestClassifier(n_estimators=60, max_depth=12, random_state=42, n_jobs=-1)
     }
 
     results = []
     trained_rf = None
 
-    # 생성형 AI 겉모습 규칙 기준선 점수 추가
     results.append({
         "모델 구분": "기준선 2: 범용 생성형 AI 겉모습 추론 (HTTPS·길이 직관)",
         "정확도 (Accuracy)": round(accuracy_score(y_test, ai_heuristic_pred) * 100, 2),
@@ -289,7 +298,7 @@ train_cnt, test_cnt, eval_df, rf_model, feature_cols = train_and_evaluate_models
 # 6. 상단 타이틀 및 핵심 요약
 # ---------------------------------------------------------
 st.title("🛡️ 범용 생성형 AI는 정말 악성 URL과 정상 URL을 구별할 수 있을까?")
-st.caption(f"분석 데이터: **{source_label}** | 5·6차시 머신러닝 분류 모델 학습·평가 및 생성형 AI 판별 한계 검증")
+st.caption(f"분석 데이터: **{source_label}** | 머신러닝 분류 모델 학습·평가 및 생성형 AI 판별 한계 검증")
 
 normal_df = df[df["구분"] == "정상 URL"]
 mal_df = df[df["구분"] == "악성 URL"]
@@ -305,61 +314,19 @@ k4.metric("악성 URL 평균 길이", f"{mal_avg_len:.1f} 자", f"{(mal_avg_len 
 st.write("")
 
 # ---------------------------------------------------------
-# 7. 4단 탭 구성 (5·6차시 모델 평가 탭 추가)
+# 7. 4단 탭 구성 ('모델 학습 및 AI 비교'를 4번 탭으로 배치)
 # ---------------------------------------------------------
 tab1, tab2, tab3, tab4 = st.tabs([
-    "🤖 5·6차시 모델 학습 및 AI 비교",
     "📈 탐색적 데이터 분석 (그래프 6종)",
     "🧹 데이터 전처리 비교",
-    "📋 원본 데이터 개요"
+    "📋 원본 데이터 개요",
+    "🤖 모델 학습 및 AI 비교"
 ])
 
 color_scale = alt.Scale(domain=["정상 URL", "악성 URL"], range=[normal_color, mal_color])
 
-# [탭 1] 5·6차시 모델 분할·기준선·후보 모델 비교·실시간 테스트
+# [탭 1] 탐색적 데이터 분석 그래프 6종
 with tab1:
-    st.subheader("1) 데이터 분할 (방법 4번) 및 기준선 · 후보 모델 성능 비교 (방법 5~8번)")
-    s1, s2, s3 = st.columns(3)
-    s1.info(f"**전체 정제 데이터**: {after_rows:,}건 (100%)")
-    s2.success(f"**훈련 데이터 (80%)**: {train_cnt:,}건 (모델 학습용)")
-    s3.warning(f"**테스트 데이터 (20%)**: {test_cnt:,}건 (성능 검증용)")
-
-    st.dataframe(eval_df, use_container_width=True, hide_index=True)
-
-    eval_chart = alt.Chart(eval_df).mark_bar(size=45).encode(
-        x=alt.X("정확도 (Accuracy):Q", title="테스트 정확도 (%)", scale=alt.Scale(domain=[0, 100])),
-        y=alt.Y("모델 구분:N", sort="-x", title="모델 및 기준선"),
-        color=alt.condition(
-            alt.datum["모델 구분"] == "후보 3: 랜덤 포레스트 (Random Forest)",
-            alt.value(normal_color),
-            alt.value("#90A4AE")
-        ),
-        tooltip=["모델 구분", "정확도 (Accuracy)", "정밀도 (Precision)", "재현율 (Recall)", "F1 점수"]
-    ).properties(title="기준선 vs 후보 분류 모델 테스트 정확도(%) 비교", height=280)
-    eval_text = eval_chart.mark_text(align="left", dx=5, fontWeight="bold").encode(text="정확도 (Accuracy):Q")
-    st.altair_chart(eval_chart + eval_text, use_container_width=True)
-
-    st.divider()
-    st.subheader("2) 직접 URL 입력 테스트: 데이터 학습 모델 vs AI 겉모습 직관 비교")
-    test_url = st.text_input("검사할 URL을 입력하세요:", value="https://kisa-verify-login.com/auth")
-    if test_url.strip():
-        t_feat = extract_features(pd.Series([test_url]))
-        pred_cls = rf_model.predict(t_feat[feature_cols])[0]
-        pred_prob = rf_model.predict_proba(t_feat[feature_cols])[0][1] * 100
-
-        ai_guess = "정상 URL (HTTPS이고 짧아서 안전하다고 오판 가능)" if (t_feat["is_https_num"].iloc[0] == 1 and t_feat["url_length"].iloc[0] <= 40) else "악성 의심 URL (HTTP이거나 길이가 김)"
-
-        c_res1, c_res2 = st.columns(2)
-        with c_res1:
-            if pred_cls == 1:
-                st.error(f"**[데이터 학습 모델 판별] 악성 URL** (악성 확률 {pred_prob:.1f}%)")
-            else:
-                st.success(f"**[데이터 학습 모델 판별] 정상 URL** (악성 확률 {pred_prob:.1f}%)")
-        with c_res2:
-            st.info(f"**[겉모습 직관 추론 시뮬레이션]** {ai_guess}")
-
-# [탭 2] 탐색적 데이터 분석 그래프 6종
-with tab2:
     chart_option = st.radio(
         "📌 보고 싶은 그래프를 선택하세요:",
         [
@@ -504,12 +471,12 @@ with tab2:
         trap_nor = (normal_df["AI_판별_유형"].str.startswith("복잡한 정상")).mean() * 100 if len(normal_df) > 0 else 0
         st.info(f"💡 **팀 질문 핵심 결론**: 악성 URL 중 **{trap_mal:.1f}%**는 길이가 짧고 HTTPS까지 갖춘 '위장형 악성'이고, 정상 URL 중 **{trap_nor:.1f}%**는 길고 특수문자가 많은 '복잡한 정상'입니다.")
 
-# [탭 3] 전처리 기준 및 전후 비교
-with tab3:
+# [탭 2] 전처리 기준 및 전후 비교
+with tab2:
     st.subheader("결측치·이상치 처리 기준 (우리 팀의 뺄 값과 남길 값)")
     col_rule1, col_rule2 = st.columns(2)
     with col_rule1:
-        st.success("**✅ 남길 값 (Keep)**\n- 검사 대상 웹 주소 문자열(`URL`) 및 정답 라벨(`label`)\n- 파생 변수: URL 길이, 특수문자 개수, HTTPS 여부, 숫자 개수, IP 포함 여부")
+        st.success("**✅ 남길 값 (Keep)**\n- 검사 대상 웹 주소 문자열(`URL`) 및 정답 라벨(`label`)\n- 파생 변수: URL 길이, 특수문자 개수, HTTPS 여부, 숫자 개수, IP 포함 여부, 의심 키워드 여부")
     with col_rule2:
         st.error("**🗑️ 뺄 값 (Drop & Clean)**\n- `URL` 또는 `label`이 비어 있는 결측치(`NaN`·공백)\n- 소문자 변환 후 중복되는 `URL`\n- 도메인 점(`.`)이 없거나 길이 5자 미만인 이상 문자열")
 
@@ -525,8 +492,8 @@ with tab3:
     stage_text = stage_chart.mark_text(dy=-8, fontWeight="bold").encode(text=alt.Text("남은 행 수:Q", format=","))
     st.altair_chart(stage_chart + stage_text, use_container_width=True)
 
-# [탭 4] 원본 데이터 개요
-with tab4:
+# [탭 3] 원본 데이터 개요
+with tab3:
     st.subheader("원본 데이터 구조 및 결측치 현황")
     o1, o2, o3 = st.columns(3)
     o1.metric("원본 행 수", f"{df_raw.shape[0]:,} 행")
@@ -540,3 +507,52 @@ with tab4:
         "고유값(Unique) 개수": df_raw.nunique().values
     })
     st.dataframe(overview_df, use_container_width=True, hide_index=True)
+
+# [탭 4] 모델 학습 및 AI 비교 (4번 탭)
+with tab4:
+    st.subheader("1) 데이터 분할 (방법 4번) 및 기준선 · 후보 모델 성능 비교 (방법 5~8번)")
+    s1, s2, s3 = st.columns(3)
+    s1.info(f"**전체 정제 데이터**: {after_rows:,}건 (100%)")
+    s2.success(f"**훈련 데이터 (80%)**: {train_cnt:,}건 (모델 학습용)")
+    s3.warning(f"**테스트 데이터 (20%)**: {test_cnt:,}건 (성능 검증용)")
+
+    st.dataframe(eval_df, use_container_width=True, hide_index=True)
+
+    eval_chart = alt.Chart(eval_df).mark_bar(size=45).encode(
+        x=alt.X("정확도 (Accuracy):Q", title="테스트 정확도 (%)", scale=alt.Scale(domain=[0, 100])),
+        y=alt.Y("모델 구분:N", sort="-x", title="모델 및 기준선"),
+        color=alt.condition(
+            alt.datum["모델 구분"] == "후보 3: 랜덤 포레스트 (Random Forest)",
+            alt.value(normal_color),
+            alt.value("#90A4AE")
+        ),
+        tooltip=["모델 구분", "정확도 (Accuracy)", "정밀도 (Precision)", "재현율 (Recall)", "F1 점수"]
+    ).properties(title="기준선 vs 후보 분류 모델 테스트 정확도(%) 비교", height=280)
+    eval_text = eval_chart.mark_text(align="left", dx=5, fontWeight="bold").encode(text="정확도 (Accuracy):Q")
+    st.altair_chart(eval_chart + eval_text, use_container_width=True)
+
+    st.divider()
+    st.subheader("2) 직접 URL 입력 테스트: 데이터 학습 모델 vs AI 겉모습 직관 비교")
+    test_url = st.text_input("검사할 URL을 입력하세요:", value="https://kisa-verify-login.com/auth")
+    if test_url.strip():
+        t_feat = extract_features(pd.Series([test_url]))
+        pred_cls = rf_model.predict(t_feat[feature_cols])[0]
+        pred_prob = rf_model.predict_proba(t_feat[feature_cols])[0][1] * 100
+
+        is_https_val = t_feat["is_https_num"].iloc[0] == 1
+        len_val = t_feat["url_length"].iloc[0]
+        if is_https_val and len_val <= 40:
+            ai_guess = "정상 URL로 오판 위험 (HTTPS이고 짧아서 겉모습만 보면 안전해 보임)"
+        elif not is_https_val:
+            ai_guess = "악성 의심 URL (HTTP 비암호화 프로토콜 사용)"
+        else:
+            ai_guess = "악성 의심 URL (주소가 길고 복잡한 경로 포함)"
+
+        c_res1, c_res2 = st.columns(2)
+        with c_res1:
+            if pred_cls == 1:
+                st.error(f"**[데이터 학습 모델 판별] 악성 URL** (악성 확률 {pred_prob:.1f}%)")
+            else:
+                st.success(f"**[데이터 학습 모델 판별] 정상 URL** (악성 확률 {pred_prob:.1f}%)")
+        with c_res2:
+            st.info(f"**[겉모습 직관 추론 시뮬레이션]** {ai_guess}")
