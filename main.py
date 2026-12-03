@@ -317,14 +317,12 @@ with tab1:
         count_df = df["구분"].value_counts().reset_index()
         count_df.columns = ["URL 유형", "데이터 개수"]
         count_df["비율"] = (count_df["데이터 개수"] / count_df["데이터 개수"].sum() * 100).round(1)
-
         chart = alt.Chart(count_df).mark_arc(innerRadius=85, outerRadius=160).encode(
             theta=alt.Theta("데이터 개수:Q", title="데이터 개수 (건)"),
             color=alt.Color("URL 유형:N", scale=color_scale, legend=alt.Legend(title="URL 유형 (정상 vs 악성)")),
             tooltip=["URL 유형", alt.Tooltip("데이터 개수:Q", format=","), alt.Tooltip("비율:Q", format=".1f", title="비율(%)")]
         ).properties(title="정상 URL vs 악성 URL 데이터 구성 비율", height=420)
         st.altair_chart(chart, use_container_width=True)
-
         n_pct = (len(normal_df) / len(df) * 100) if len(df) > 0 else 0
         m_pct = (len(mal_df) / len(df) * 100) if len(df) > 0 else 0
         st.info(f"💡 **근거 수치 요약**: 전처리 후 총 **{len(df):,}건** 중 정상 URL은 **{len(normal_df):,}건({n_pct:.1f}%)**, 악성 URL은 **{len(mal_df):,}건({m_pct:.1f}%)**입니다.")
@@ -334,7 +332,6 @@ with tab1:
         labels = ["20자 이하", "21~40자", "41~60자", "61~80자", "81자 이상"]
         df["길이_구간"] = pd.cut(df["url_length"], bins=bins, labels=labels).astype(str)
         len_dist = df[df["길이_구간"] != "nan"].groupby(["길이_구간", "구분"]).size().reset_index(name="건수")
-
         chart = alt.Chart(len_dist).mark_bar().encode(
             x=alt.X("길이_구간:N", sort=labels, title="URL 길이 구간", axis=alt.Axis(labelAngle=0)),
             y=alt.Y("건수:Q", title="URL 개수 (건)"),
@@ -343,7 +340,6 @@ with tab1:
             tooltip=["길이_구간", "구분", alt.Tooltip("건수:Q", format=",")]
         ).properties(title="URL 길이 구간별 정상 vs 악성 분포 (나란히 비교)", height=420)
         st.altair_chart(chart, use_container_width=True)
-
         n_med = normal_df["url_length"].median() if len(normal_df) > 0 else 0
         m_med = mal_df["url_length"].median() if len(mal_df) > 0 else 0
         st.info(f"💡 **근거 수치 요약**: 정상 URL 평균은 **{normal_avg_len:.1f}자**(중앙값 {n_med:.0f}자), 악성 URL 평균은 **{mal_avg_len:.1f}자**(중앙값 {m_med:.0f}자)입니다.")
@@ -358,7 +354,6 @@ with tab1:
             "query_count": "물음표 ( ? )",
             "equal_count": "등호 ( = )"
         })
-
         chart = alt.Chart(special_melted).mark_bar().encode(
             y=alt.Y("특수문자:N", title="특수문자 종류", sort="-x"),
             x=alt.X("평균 횟수:Q", title="URL당 평균 등장 횟수 (회)"),
@@ -367,7 +362,6 @@ with tab1:
             tooltip=["특수문자", "구분", alt.Tooltip("평균 횟수:Q", format=".2f")]
         ).properties(title="정상 vs 악성 URL의 주요 특수문자 평균 등장 횟수 비교", height=420)
         st.altair_chart(chart, use_container_width=True)
-
         n_hy = normal_df["hyphen_count"].mean() if len(normal_df) > 0 else 0
         m_hy = mal_df["hyphen_count"].mean() if len(mal_df) > 0 else 0
         n_sl = normal_df["slash_count"].mean() if len(normal_df) > 0 else 0
@@ -387,7 +381,6 @@ with tab1:
             tooltip=["구분", "is_https", alt.Tooltip("건수:Q", format=",")]
         ).properties(title="정상 vs 악성 URL의 HTTPS 보안 프로토콜 사용 비율", height=420)
         st.altair_chart(chart, use_container_width=True)
-
         n_https = (normal_df["is_https"] == "HTTPS 사용").mean() * 100 if len(normal_df) > 0 else 0
         m_https = (mal_df["is_https"] == "HTTPS 사용").mean() * 100 if len(mal_df) > 0 else 0
         st.info(f"💡 **근거 수치 요약**: 정상 URL의 HTTPS 비율은 **{n_https:.1f}%**, 악성 URL도 **{m_https:.1f}%**가 HTTPS를 사용합니다.")
@@ -396,7 +389,6 @@ with tab1:
         scatter_df = df.sample(n=min(2000, len(df)), random_state=42)
         max_x = int(scatter_df["url_length"].max()) + 5 if len(scatter_df) > 0 else 100
         max_y = int(scatter_df["special_total"].max()) + 2 if len(scatter_df) > 0 else 20
-
         chart = alt.Chart(scatter_df).mark_circle(size=55, opacity=0.65).encode(
             x=alt.X("url_length:Q", title="URL 길이 (글자 수)", scale=alt.Scale(domain=[0, max_x])),
             y=alt.Y("special_total:Q", title="특수문자 총 개수 (개)", scale=alt.Scale(domain=[0, max_y])),
@@ -404,7 +396,6 @@ with tab1:
             tooltip=["url", "구분", "url_length", "special_total"]
         ).properties(title="URL 길이와 특수문자 개수의 관계 (정상 vs 악성 통합 분포)", height=430)
         st.altair_chart(chart, use_container_width=True)
-
         n_sp = normal_df["special_total"].mean() if len(normal_df) > 0 else 0
         m_sp = mal_df["special_total"].mean() if len(mal_df) > 0 else 0
         st.info(f"💡 **근거 수치 요약**: 평균 특수문자 총합은 정상 **{n_sp:.2f}개** vs 악성 **{m_sp:.2f}개**이며, 한 그래프에서 겹쳐 보면 길이가 길어지고 특수문자가 많아질수록 악성 URL 영역으로 급격히 퍼지는 패턴을 확인할 수 있습니다.")
@@ -430,7 +421,6 @@ with tab1:
             tooltip=["구분", "AI_판별_유형", alt.Tooltip("건수:Q", format=",")]
         ).properties(title="범용 생성형 AI가 겉모습만 보고 오판하기 쉬운 함정 URL 분포", height=420)
         st.altair_chart(chart, use_container_width=True)
-
         trap_mal = (mal_df["AI_판별_유형"].str.startswith("위장형 악성")).mean() * 100 if len(mal_df) > 0 else 0
         trap_nor = (normal_df["AI_판별_유형"].str.startswith("복잡한 정상")).mean() * 100 if len(normal_df) > 0 else 0
         st.info(f"💡 **팀 질문 핵심 결론**: 악성 URL 중 **{trap_mal:.1f}%**는 길이가 짧고 HTTPS까지 갖춘 '위장형 악성'이고, 정상 URL 중 **{trap_nor:.1f}%**는 길고 특수문자가 많은 '복잡한 정상'입니다.")
@@ -442,7 +432,6 @@ with tab2:
         st.success("**✅ 남길 값 (Keep)**\n- 검사 대상 웹 주소 문자열(`URL`) 및 정답 라벨(`label`)\n- 파생 변수: URL 길이, 특수문자 개수, HTTPS 여부, 숫자 개수, IP 포함 여부, 의심 키워드 여부")
     with col_rule2:
         st.error("**🗑️ 뺄 값 (Drop & Clean)**\n- `URL` 또는 `label`이 비어 있는 결측치(`NaN`·공백)\n- 소문자 변환 후 중복되는 `URL`\n- 도메인 점(`.`)이 없거나 길이 5자 미만인 이상 문자열")
-
     stage_df = pd.DataFrame({
         "전처리 단계": ["1. 원본 데이터", "2. 결측치 제거 후", "3. 중복·이상치 제거 후 (최종)"],
         "남은 행 수": [before_rows, after_na_rows, after_rows]
@@ -461,7 +450,6 @@ with tab3:
     o1.metric("원본 행 수", f"{df_raw.shape[0]:,} 행")
     o2.metric("원본 열 수", f"{df_raw.shape[1]:,} 열")
     o3.metric("전체 빈 값(Null) 수", f"{int(df_raw.isna().sum().sum()):,} 개")
-
     overview_df = pd.DataFrame({
         "열 이름": df_raw.columns,
         "자료형(dtype)": df_raw.dtypes.astype(str).values,
@@ -476,9 +464,7 @@ with tab4:
     s1.info(f"**전체 정제 데이터**: {after_rows:,}건 (100%)")
     s2.success(f"**훈련 데이터 (80%)**: {train_cnt:,}건 (모델 학습용)")
     s3.warning(f"**테스트 데이터 (20%)**: {test_cnt:,}건 (성능 검증용)")
-
     st.dataframe(eval_df, use_container_width=True, hide_index=True)
-
     eval_chart = alt.Chart(eval_df).mark_bar(size=45).encode(
         x=alt.X("정확도 (Accuracy):Q", title="테스트 정확도 (%)", scale=alt.Scale(domain=[0, 100])),
         y=alt.Y("모델 구분:N", sort="-x", title="모델 및 기준선"),
@@ -488,4 +474,29 @@ with tab4:
             alt.value("#90A4AE")
         ),
         tooltip=["모델 구분", "정확도 (Accuracy)", "정밀도 (Precision)", "재현율 (Recall)", "F1 점수"]
-    ).properties(title="기준선 vs
+    ).properties(title="기준선 vs 후보 분류 모델 테스트 정확도(%) 비교", height=280)
+    eval_text = eval_chart.mark_text(align="left", dx=5, fontWeight="bold").encode(text="정확도 (Accuracy):Q")
+    st.altair_chart(eval_chart + eval_text, use_container_width=True)
+    st.divider()
+    st.subheader("2) 직접 URL 입력 테스트: 데이터 학습 모델 vs AI 겉모습 직관 비교")
+    test_url = st.text_input("검사할 URL을 입력하세요:", value="https://kisa-verify-login.com/auth")
+    if test_url.strip():
+        t_feat = extract_features(pd.Series([test_url]))
+        pred_cls = rf_model.predict(t_feat[feature_cols])[0]
+        pred_prob = rf_model.predict_proba(t_feat[feature_cols])[0][1] * 100
+        is_https_val = t_feat["is_https_num"].iloc[0] == 1
+        len_val = t_feat["url_length"].iloc[0]
+        if is_https_val and len_val <= 40:
+            ai_guess = "정상 URL로 오판 위험 (HTTPS이고 짧아서 겉모습만 보면 안전해 보임)"
+        elif not is_https_val:
+            ai_guess = "악성 의심 URL (HTTP 비암호화 프로토콜 사용)"
+        else:
+            ai_guess = "악성 의심 URL (주소가 길고 복잡한 경로 포함)"
+        c_res1, c_res2 = st.columns(2)
+        with c_res1:
+            if pred_cls == 1:
+                st.error(f"**[데이터 학습 모델 판별] 악성 URL** (악성 확률 {pred_prob:.1f}%)")
+            else:
+                st.success(f"**[데이터 학습 모델 판별] 정상 URL** (악성 확률 {pred_prob:.1f}%)")
+        with c_res2:
+            st.info(f"**[겉모습 직관 추론 시뮬레이션]** {ai_guess}")
