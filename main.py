@@ -293,7 +293,7 @@ k4.metric("악성 URL 평균 길이", f"{mal_avg_len:.1f} 자", f"{(mal_avg_len 
 st.write("")
 
 tab1, tab2, tab3, tab4 = st.tabs([
-    "📈 탐색적 데이터 분석 (그래프 6종)",
+    "📈 탐색적 데이터 분석 (그래프 7종)",
     "🧹 데이터 전처리 비교",
     "📋 원본 데이터 개요",
     "🤖 모델 학습 및 AI 비교"
@@ -308,7 +308,8 @@ with tab1:
         "3. 의심 특수문자 평균 빈도 비교 (가로 막대그래프)",
         "4. HTTPS 보안 프로토콜 사용 비율 (누적 막대그래프)",
         "5. URL 길이와 특수문자 개수의 관계 (통합 산점도)",
-        "6. [팀 질문 핵심] 범용 생성형 AI가 오판하기 쉬운 함정 URL 비율"
+        "6. [팀 질문 핵심] 범용 생성형 AI가 오판하기 쉬운 함정 URL 비율",
+        "7. [심화 산점도] 유형별 모양·건수 구분 및 기준선 비교"
     ]
     chart_option = st.radio("📌 보고 싶은 그래프를 선택하세요:", chart_options, horizontal=True)
     st.divider()
@@ -398,7 +399,7 @@ with tab1:
         st.altair_chart(chart, use_container_width=True)
         n_sp = normal_df["special_total"].mean() if len(normal_df) > 0 else 0
         m_sp = mal_df["special_total"].mean() if len(mal_df) > 0 else 0
-        st.info(f"💡 **근거 수치 요약**: 평균 특수문자 총합은 정상 **{n_sp:.2f}개** vs 악성 **{m_sp:.2f}개**이며, 한 그래프에서 겹쳐 보면 길이가 길어지고 특수문자가 많아질수록 악성 URL 영역으로 급격히 퍼지는 패턴을 확인할 수 있습니다.")
+        st.info(f"💡 **근거 수치 요약**: 평균 특수문자 총합은 정상 **{n_sp:.2f}개** vs 악성 **{m_sp:.2f}개**이며, 길이가 길어지고 특수문자가 많아질수록 악성 URL 영역으로 퍼지는 패턴을 확인할 수 있습니다.")
 
     elif chart_option.startswith("6."):
         trap_df = df.groupby(["구분", "AI_판별_유형"]).size().reset_index(name="건수")
@@ -424,6 +425,56 @@ with tab1:
         trap_mal = (mal_df["AI_판별_유형"].str.startswith("위장형 악성")).mean() * 100 if len(mal_df) > 0 else 0
         trap_nor = (normal_df["AI_판별_유형"].str.startswith("복잡한 정상")).mean() * 100 if len(normal_df) > 0 else 0
         st.info(f"💡 **팀 질문 핵심 결론**: 악성 URL 중 **{trap_mal:.1f}%**는 길이가 짧고 HTTPS까지 갖춘 '위장형 악성'이고, 정상 URL 중 **{trap_nor:.1f}%**는 길고 특수문자가 많은 '복잡한 정상'입니다.")
+
+    elif chart_option.startswith("7."):
+        sub_df = df.sample(n=min(600, len(df)), random_state=42).copy()
+        def short_cat(row):
+            if row["구분"] == "정상 URL":
+                return "정상 URL"
+            if row["is_https"] == "HTTPS 사용" and row["url_length"] <= 40:
+                return "위장형 악성 (짧고 HTTPS)"
+            return "일반 악성 (길거나 HTTP)"
+        sub_df["세부유형"] = sub_df.apply(short_cat, axis=1)
+        counts = sub_df["세부유형"].value_counts().to_dict()
+        sub_df["범례라벨"] = sub_df["세부유형"].map(lambda k: f"{k} {counts.get(k, 0)}건")
+        label_order = [f"{k} {counts.get(k, 0)}건" for k in ["정상 URL", "위장형 악성 (짧고 HTTPS)", "일반 악성 (길거나 HTTP)"] if k in counts]
+
+        max_x = min(int(sub_df["url_length"].quantile(0.98)) + 10, 150) if len(sub_df) > 0 else 100
+        max_y = min(int(sub_df["special_total"].quantile(0.98)) + 3, 30) if len(sub_df) > 0 else 20
+
+        pts = alt.Chart(sub_df).mark_point(filled=True, size=65, opacity=0.8).encode(
+            x=alt.X("url_length:Q", title="URL 길이 (글자 수)", scale=alt.Scale(domain=[0, max_x], clamp=True)),
+            y=alt.Y("special_total:Q", title="특수문자 총 개수 (개)", scale=alt.Scale(domain=[0, max_y], clamp=True)),
+            color=alt.Color(
+                "범례라벨:N",
+                sort=label_order,
+                scale=alt.Scale(range=["#90A4AE", "#5C85D6", "#1A365D"]),
+                legend=alt.Legend(title=None, orient="top-right", labelFontSize=12)
+            ),
+            shape=alt.Shape(
+                "범례라벨:N",
+                sort=label_order,
+                scale=alt.Scale(range=["triangle-up", "square", "circle"]),
+                legend=alt.Legend(title=None, orient="top-right", labelFontSize=12)
+            ),
+            tooltip=["url", "세부유형", "url_length", "special_total"]
+        )
+
+        ref_line_df = pd.DataFrame({"x": [0, max_x], "y": [0, max_x * 0.2]})
+        ref_line = alt.Chart(ref_line_df).mark_line(strokeDash=[5, 5], color="#222222", strokeWidth=1.5).encode(
+            x="x:Q",
+            y="y:Q"
+        )
+        note_text = alt.Chart(pd.DataFrame({"x": [max_x * 0.04], "y": [max_y * 0.92], "t": ["점선 위: 길이 대비 특수문자 밀도 높음"]})).mark_text(
+            align="left", fontSize=12, color="#111111"
+        ).encode(x="x:Q", y="y:Q", text="t:N")
+
+        combined_chart = (pts + ref_line + note_text).properties(
+            title="유형별(정상 · 위장형 악성 · 일반 악성) URL 길이 vs 특수문자 분포",
+            height=430
+        )
+        st.altair_chart(combined_chart, use_container_width=True)
+        st.info("💡 **그래프 해석**: 정상 URL(▲)은 좌측 하단(짧고 특수문자 적음)에 모이고, 일반 악성(●)은 우측으로 길게 뻗어 나갑니다. 반면 위장형 악성(■)은 정상 URL 구역과 겹쳐 있어 겉모습만으로는 구별이 어렵습니다.")
 
 with tab2:
     st.subheader("결측치·이상치 처리 기준 (우리 팀의 뺄 값과 남길 값)")
